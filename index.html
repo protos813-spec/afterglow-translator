@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Afterglow Translator</title>
+<style>
+:root{--bg:#0d1526;--panel:#14203a;--panel2:#1b2a4a;--line:#2a3c63;--ink:#e8eefb;--dim:#8fa3c8;--acc:#7cc4ff;--acc2:#b9a2ff;--ok:#6fe0a8;--warn:#ffcf6b;--bad:#ff7b8a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:linear-gradient(90deg,#132447,#1d1a45);border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0;letter-spacing:.06em;font-weight:600}
+header h1 span{color:var(--acc)}
+header .grow{flex:1}
+button,select,input[type=search]{font:inherit;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+button{cursor:pointer}button:hover{border-color:var(--acc)}
+button.primary{background:#1f4f86;border-color:#3f7fc4}
+#prog{font-size:12px;color:var(--dim);min-width:220px}
+#bar{height:5px;background:var(--panel2);border-radius:3px;overflow:hidden;margin-top:3px}#bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+main{display:flex;height:calc(100% - 55px)}
+aside{width:300px;border-right:1px solid var(--line);display:flex;flex-direction:column;background:var(--panel)}
+aside .tools{padding:8px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--line)}
+#files{overflow:auto;flex:1}
+.f{padding:6px 10px;border-bottom:1px solid #1a2847;cursor:pointer}
+.f:hover{background:#1a2a4d}.f.sel{background:#22396a}
+.f b{font-weight:600;font-size:12px;color:var(--acc)}.f small{display:block;color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f .p{height:3px;background:#22345c;margin-top:4px;border-radius:2px;overflow:hidden}.f .p i{display:block;height:100%;background:var(--ok)}
+section{flex:1;overflow:auto;padding:12px 18px}
+.hint{color:var(--dim);font-size:12px;margin:0 0 10px}
+.row{display:grid;grid-template-columns:52px 1fr 1fr 1fr;gap:10px;padding:10px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;background:var(--panel)}
+.row.done{border-left:3px solid var(--ok)}.row.focus{outline:1px solid var(--acc)}
+.num{color:var(--dim);font-size:12px}.num .sp{display:block;color:var(--acc2);font-weight:600;margin-top:4px;word-break:break-word}
+.jp,.cur{white-space:pre-wrap;word-break:break-word}
+.jp{font-family:"Yu Gothic UI","Meiryo",sans-serif}
+.cur{color:#c9d5ee}
+.badge{display:inline-block;font-size:11px;padding:1px 6px;border-radius:9px;margin-bottom:4px;border:1px solid}
+.b-h{color:var(--ok);border-color:#2f6b52}.b-c{color:var(--warn);border-color:#6b5a2f}.b-m{color:var(--bad);border-color:#6b2f3a}.b-t{color:var(--acc);border-color:#2f4f6b}.b-y{color:#fff;background:#1f4f86;border-color:#3f7fc4}
+textarea{width:100%;min-height:58px;resize:vertical;font:inherit;color:var(--ink);background:#0f1a31;border:1px solid var(--line);border-radius:6px;padding:6px}
+textarea:focus{border-color:var(--acc);outline:none}
+.acts{display:flex;gap:6px;margin-top:4px;flex-wrap:wrap}.acts button{padding:2px 8px;font-size:12px}
+.warn{color:var(--warn);font-size:12px;margin-top:3px}
+.more{text-align:center;margin:12px}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;max-width:760px;width:90%}
+dialog h2{margin-top:0;font-size:16px}
+dialog table{width:100%;border-collapse:collapse}dialog td{border-bottom:1px solid var(--line);padding:3px 6px;vertical-align:top}
+dialog input{width:100%;font:inherit;color:var(--ink);background:#0f1a31;border:1px solid var(--line);border-radius:4px;padding:3px 5px}
+.gl{columns:2;font-size:13px}.gl div{break-inside:avoid;margin-bottom:2px}.gl b{color:var(--acc)}
+#load{padding:14px 18px;border-bottom:1px solid var(--line);background:var(--panel)}#load[hidden]{display:none}#load label{display:inline-block;margin:0 16px 6px 0}
+.row{grid-template-columns:52px 1fr 1fr}header{flex-wrap:wrap}main{height:calc(100vh - 60px)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc)}
+@media(max-width:760px){main{flex-direction:column;height:auto}aside{width:100%;max-height:40vh}.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1><span>Afterglow</span> Translator</h1>
+  <div id="prog"><span id="progtxt"></span><div id="bar"><i></i></div></div>
+  <div class="grow"></div>
+  <button onclick="size(-1)" aria-label="Smaller text">A−</button><button onclick="size(1)" aria-label="Larger text">A+</button>
+  <button onclick="document.getElementById('load').hidden=false">Load story</button>
+  <button onclick="openDlg('help')">How to use</button>
+  <button onclick="openDlg('gloss')">Glossary</button>
+  <button onclick="openSpeakers()">Speaker names</button>
+  <button onclick="importEdits()">Import edits</button>
+  <button onclick="exportEdits()">Export my edits</button>
+  <button class="primary" onclick="sendGitHub()">Send to GitHub</button>
+</header>
+<div id="load" role="region" aria-label="Load story">
+<p><b>Start here.</b> This page contains no game text. Pick the <code>eventmacro</code> folder from your own copy of the game (the files named <code>scenario….bundle</code>). Nothing is uploaded; it stays in your browser.</p>
+<label>Choose folder <input type="file" webkitdirectory onchange="pick(this)"></label>
+<label>or choose the files <input type="file" multiple onchange="pick(this)"></label>
+<p id="loadmsg" role="status"></p></div>
+<main>
+<aside>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Search Japanese or English (Enter)">
+    <select id="flt">
+      <option value="all">All lines</option>
+      <option value="todo">Not reviewed yet</option>
+      <option value="y">My edits</option>
+      <option value="w">Lines with warnings</option>
+    </select>
+    <select id="grp"></select>
+  </div>
+  <div id="files"></div>
+</aside>
+<section id="main"></section>
+</main>
+
+<dialog id="help"><h2>How to use</h2>
+<ul><li>Load your own story files once. They are remembered in this browser.</li>
+<li>Type your English beside each Japanese line. <b>Ctrl+Enter</b> jumps to the next one.</li>
+<li>When you are done, press <b>Send to GitHub</b> (free account needed). Your edits are copied; on the GitHub page paste them into the box if it is empty, then press <b>Commit changes</b> or <b>Propose changes</b>, and <b>Create pull request</b>.</li>
+<li>Only your English is sent, filed under ID codes. No Japanese text leaves your computer.</li>
+<li>Keep <code>$主人公$</code> exactly as it is (the player's name). Aim for under 46 characters a line.</li></ul>
+<button onclick="this.closest('dialog').close()">Close</button></dialog>
+
+<dialog id="gloss"><h2>Glossary (what the existing translation uses)</h2><div class="gl" id="glbody"></div>
+<button onclick="this.closest('dialog').close()">Close</button></dialog>
+
+<dialog id="spk"><h2>Speaker names</h2><p class="hint">The name shown above the text box. Left: the game's Japanese name. Right: the English shown in the game.</p>
+<div style="max-height:60vh;overflow:auto"><table id="spkt"></table></div>
+<p><button onclick="saveSpeakers()">Save names</button> <button onclick="this.closest('dialog').close()">Close</button></p></dialog>
+
+<input type="file" id="fileIn" accept=".json" style="display:none">
+
+<script>
+/* Story data is read from the visitor's OWN game files and kept only in their browser. */
+function lz4(src, n){ const d=new Uint8Array(n); let i=0,o=0;
+  while(i<src.length){ const t=src[i++]; let l=t>>4, b; if(l===15){ do{ b=src[i++]; l+=b }while(b===255) }
+    d.set(src.subarray(i,i+l),o); i+=l; o+=l; if(i>=src.length) break;
+    const off=src[i]|(src[i+1]<<8); i+=2; let m=t&15; if(m===15){ do{ b=src[i++]; m+=b }while(b===255) } m+=4;
+    for(let s=o-off;m>0;m--) d[o++]=d[s++] }
+  if(o!==n) throw new Error('damaged file'); return d }
+function unpack(u8){
+  const v=new DataView(u8.buffer); let p=8;
+  const cstr=(a,q)=>{ let e=q; while(a[e]) e++; return [new TextDecoder().decode(a.subarray(q,e)), e+1] };
+  if(cstr(u8,0)[0]!=='UnityFS') throw new Error('not a game bundle');
+  const ver=v.getUint32(p); p+=4; p=cstr(u8,p)[1]; p=cstr(u8,p)[1];
+  const cbi=v.getUint32(p+8), ubi=v.getUint32(p+12), flags=v.getUint32(p+16); p+=20;
+  if(ver>=7) p=(p+15)&~15;
+  const dec=(a,n,c)=>{ if(c===0) return a; if(c===2||c===3) return lz4(a,n); throw new Error('unknown compression') };
+  let bi; if(flags&0x80) bi=u8.subarray(u8.length-cbi); else { bi=u8.subarray(p,p+cbi); p+=cbi }
+  bi=dec(bi,ubi,flags&0x3f); if(flags&0x200) p=(p+15)&~15;
+  const bv=new DataView(bi.buffer,bi.byteOffset,bi.byteLength); let q=16; const nb=bv.getInt32(q); q+=4;
+  const parts=[]; for(let k=0;k<nb;k++){ const u=bv.getUint32(q), c=bv.getUint32(q+4), f=bv.getUint16(q+8); q+=10; parts.push(dec(u8.subarray(p,p+c),u,f&0x3f)); p+=c }
+  const all=new Uint8Array(parts.reduce((s,a)=>s+a.length,0)); let o=0; for(const a of parts){ all.set(a,o); o+=a.length }
+  return new TextDecoder().decode(all) }
+const JPRE=/[぀-ヿ一-鿿]/;
+function talk(line){
+  const c=/"cmd": "(TALK|SUBTITLE|SEL|ACT|TELOP|SET_PARAM)"/.exec(line); if(!c) return null;
+  const m=/"param":\[\[(.*)\]\]/.exec(line); if(!m) return null;
+  let a; try{ a=JSON.parse('['+m[1]+']') }catch(e){ return null }
+  if(a.length<4) return null; const sp=c[1]==='SET_PARAM'; if(sp&&a[1]!=='$episode$') return null;
+  const s=a[sp?2:3]; if(typeof s!=='string'||!JPRE.test(s.split('$主人公$').join(''))) return null;
+  let who=''; if(c[1]==='TALK'){ const d=/"disp_name": "((?:[^"\\]|\\.)*)"/.exec(line)||/"cmd": "TALK","name": "((?:[^"\\]|\\.)*)"/.exec(line); if(d) who=d[1] }
+  return [who,s] }
+async function extract(fileList, note){
+  const fs=[...fileList].filter(f=>/^scenario.*\.bundle$/i.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name));
+  if(!fs.length) throw new Error('No scenario….bundle files in that folder. Look for the folder called eventmacro.');
+  const D={files:[],lines:[],jp:[],en:[],st:[],cnt:[],inM:'',speakers:{}}, at=new Map(), seen=new Set(); let bad=0;
+  for(let n=0;n<fs.length;n++){
+    const name=fs[n].name.split('.')[0]; if(seen.has(name)) continue;
+    let text; try{ text=unpack(new Uint8Array(await fs[n].arrayBuffer())) }catch(e){ bad++; continue }
+    const start=D.lines.length;
+    for(const line of text.split('\n')){ const r=talk(line); if(!r) continue; const [who,s]=r;
+      let i=at.get(s); if(i===undefined){ i=D.jp.length; at.set(s,i); D.jp.push(s); D.en.push(''); D.st.push('n'); D.cnt.push(0) }
+      D.cnt[i]++; if(who) D.speakers[who]=who; D.lines.push([D.files.length,who,i]) }
+    if(D.lines.length>start){ seen.add(name); D.files.push([name,'',start,D.lines.length]) }
+    if(n%25===0){ note(`Reading ${n+1} of ${fs.length} files…`); await new Promise(r=>setTimeout(r)) }
+  }
+  if(!D.lines.length) throw new Error('No Japanese lines found. Use original game files, not ones already translated.');
+  D.inM='0'.repeat(D.jp.length); return D }
+function db(mode, val){ return new Promise((ok,no)=>{ const o=indexedDB.open('brs_share',1);
+  o.onupgradeneeded=()=>o.result.createObjectStore('s'); o.onerror=()=>no(o.error);
+  o.onsuccess=()=>{ const s=o.result.transaction('s',mode).objectStore('s'); const r=mode==='readonly'?s.get('data'):s.put(val,'data');
+    r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error) } }) }
+
+let D = {files:[],lines:[],jp:[],en:[],st:[],cnt:[],inM:'',speakers:{}};
+const LS = 'afterglow_edits_v1', LSS = 'afterglow_speakers_v1';
+let E = {}; try{ E = JSON.parse(localStorage.getItem(LS)||'{}') }catch(e){ E = {} }
+let S = {}; try{ S = JSON.parse(localStorage.getItem(LSS)||'{}') }catch(e){ S = {} }
+let NJ = 0; const WRAP = 46;
+const ST = {n:['No English yet','b-m'],h:['Accepted','b-h'],c:['Machine, cleaned','b-c'],m:['Machine','b-m'],t:['Menu table','b-t']};
+const GLOSS = [["春日詩帆","Shiho Kasuga"],["高岡由紀子","Yukiko Takaoka"],["安住菜々花","Nanaka Azumi"],["瀟美岐","Meiqi Xiao (Mei)"],["森崎・アレシア・優","Yu Alesia Morisaki"],["星谷かんな","Kanna Hoshiya"],["生駒彩未","Ayami Ikoma (Ayamin)"],["久野きらら","Kirara Kuno"],["駒川詩","Uta Komagawa"],["合原舞","Mai Gobaru"],["司城あやか","Ayaka Shijou (Commander)"],["司城由良","Yura Shijou"],["来夢","Lime"],["望月樹里","Juri Mochizuki"],["倉持亜美","Ami Kuramochi"],["白井陽菜子","Hinako Shirai"],["平原陽織","Hiori Hirahara"],["星崎碧","Ao Hoshizaki"],["$主人公$","player name, keep as is"],["異灰","Testa"],["イローデッド","Eroded"],["クイーン","Queen"],["マスタークイーン","Master Queen"],["コモン","the Common"],["コズミックファング","Cosmic Fang"],["カタナ","Katana"],["エーテル","Ether"],["エーテルスワップ","Ether Swap"],["エーテルコンストラクタ","Ether Constructor"],["フラグメント","Fragment"],["リフレクター","Reflector"],["灰病","ash disease"],["灰地域","ash zone"],["雫世界","Droplet World"],["蓬莱館製薬","Houraikan Pharmaceuticals"],["三石日ノ杜学園","Mitsuishi Hinomori Academy"],["伊勢に転校","transferred to Ise (= died in action)"],["バディ","buddy"],["アンフィニ","Infini"],["スウィーテストキャッツ","Sweetest Cats"],["りすのくつやさん","The Squirrel Shoemakers"],["星花旅団","Star Flower Brigade"],["かんな: お兄ちゃん","big brother"],["彩未: お姉さん","big sis"],["きらら","talks about herself as \"Kirara\""],["フリスペ！","FreeSpe! (messaging app)"]];
+
+const lineSt = i => (E[D.jp[i]]!==undefined) ? 'y' : D.st[i];
+const reviewed = i => E[D.jp[i]]!==undefined || D.st[i]==='h';
+function warnings(i){
+  const en = E[D.jp[i]]; if(en===undefined) return [];
+  const w = [], jp = D.jp[i];
+  if(!en.trim()) w.push('Empty — the game will show nothing. Clear the box to keep the current English instead.');
+  const a = (jp.match(/\$主人公\$/g)||[]).length, b = (en.match(/\$主人公\$/g)||[]).length;
+  if(a!==b) w.push(`$主人公$ appears ${a}× in Japanese but ${b}× in your English.`);
+  if(/[぀-ヿ一-鿿]/.test(en.replace(/\$主人公\$/g,''))) w.push('Still has Japanese characters.');
+  if(en.includes('\n') && en.split('\n').some(l=>l.length>WRAP)) w.push(`A line is longer than ${WRAP} characters and may overflow the text box.`);
+  return w;
+}
+function save(){ try{ localStorage.setItem(LS, JSON.stringify(E)) }catch(e){ alert('Could not save in the browser: '+e.message+'\nUse Export my edits now.') } updProg() }
+function esc(s){ return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])) }
+
+// groups
+const G = [['all','All story files'],['00','Main story & early scenes (0xxxx)'],['10','Character episodes (1xxxx)'],['30','3xxxx'],['40','4xxxx'],['55','5xxxx'],['60','Events (6xxxx)']];
+const grpSel = document.getElementById('grp');
+G.forEach(g=>{ const o=document.createElement('option'); o.value=g[0]; o.textContent=g[1]; grpSel.appendChild(o) });
+function fileLabel(f){
+  const ids=[]; for(let k=f[2];k<Math.min(f[3],f[2]+6);k++) ids.push(D.lines[k][2]);
+  let t = ids.map(i=>D.jp[i]).find(s=>/^[“「]|^CASE|^EP/.test(s)) || D.jp[ids[0]];
+  return t.replace(/\n/g,' ').slice(0,40);
+}
+let FL = [];
+let curFile = 0, view = [], shown = 0;
+function fileProg(fi){ const f=D.files[fi]; let n=0; for(let k=f[2];k<f[3];k++) if(reviewed(D.lines[k][2])) n++; return n/(f[3]-f[2]) }
+function drawFiles(){
+  const g = grpSel.value, box = document.getElementById('files'); box.innerHTML='';
+  D.files.forEach((f,fi)=>{
+    if(g!=='all' && f[0].charAt(8)!==g.charAt(0)) return;
+    const d=document.createElement('div'); d.className='f'+(fi===curFile?' sel':''); d.dataset.fi=fi;
+    d.innerHTML=`<b>${f[0]}</b> <span class="num">${f[3]-f[2]} lines</span><small>${esc(FL[fi])}</small><div class="p"><i style="width:${(fileProg(fi)*100).toFixed(0)}%"></i></div>`;
+    d.onclick=()=>{ curFile=fi; document.getElementById('q').value=''; drawFiles(); buildView() };
+    box.appendChild(d);
+  });
+}
+function match(i){
+  const f = document.getElementById('flt').value, s = lineSt(i);
+  if(f==='all') return true; if(f==='todo') return !reviewed(i); if(f==='w') return warnings(i).length>0;
+  return s===f;
+}
+function buildView(){
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  view = [];
+  if(q){
+    const seen=new Set();
+    for(let k=0;k<D.lines.length;k++){ const i=D.lines[k][2]; if(seen.has(i)) continue;
+      const hay=(D.jp[i]+'\n'+(E[D.jp[i]]??D.en[i])).toLowerCase(); if(hay.includes(q) && match(i)){ view.push(k); seen.add(i) } }
+  } else {
+    const f=D.files[curFile]; for(let k=f[2];k<f[3];k++) if(match(D.lines[k][2])) view.push(k);
+  }
+  shown=0; document.getElementById('main').innerHTML=''; more();
+}
+function more(){
+  const m=document.getElementById('main'); m.querySelector('.more')?.remove();
+  if(shown===0){ const q=document.getElementById('q').value.trim();
+    const h=document.createElement('p'); h.className='hint';
+    h.textContent = q ? `${view.length} matching lines across the whole story` : `${D.files[curFile][0]} — ${view.length} lines shown`;
+    m.appendChild(h) }
+  const end=Math.min(view.length, shown+200);
+  for(;shown<end;shown++) m.appendChild(row(view[shown], shown));
+  if(shown<view.length){ const b=document.createElement('div'); b.className='more'; b.innerHTML=`<button>Show more (${view.length-shown} left)</button>`; b.firstChild.onclick=more; m.appendChild(b) }
+}
+function row(k, n){
+  const [fi, sp, i] = D.lines[k], jp=D.jp[i], mine=E[jp];
+  const r=document.createElement('div'); r.className='row'+(reviewed(i)?' done':''); r.dataset.n=n;
+  const st = mine!==undefined ? ['Your edit','b-y'] : ST[D.st[i]];
+  r.innerHTML=`<div class="num">#${k-D.files[fi][2]+1}<br><span style="font-size:11px">${D.files[fi][0].slice(8)}</span>${sp?`<span class="sp">${esc(sp)}</span>`:''}${D.cnt[i]>1?`<span class="badge b-t" title="This exact Japanese line appears ${D.cnt[i]} times; one translation is used for all">×${D.cnt[i]}</span>`:''}</div>
+  <div><div class="jp" lang="ja">${esc(jp)}</div>${D.en[i]?`<div class="cur"><span class="badge b-h">Accepted</span> ${esc(D.en[i])}</div>`:""}</div>
+    <div><textarea aria-label="Your English for this line" placeholder="Your English">${mine!==undefined?esc(mine):''}</textarea>
+  <div class="acts"><button data-a="clear">Clear</button></div><div class="warn"></div></div>`;
+  const ta=r.querySelector('textarea'), wv=r.querySelector('.warn');
+  const upd=()=>{ wv.innerHTML=warnings(i).map(esc).join('<br>'); r.classList.toggle('done',reviewed(i)) };
+  ta.addEventListener('input',()=>{ if(ta.value==='') delete E[jp]; else E[jp]=ta.value; save(); upd() });
+  ta.addEventListener('keydown',ev=>{ if(ev.key==='Enter'&&ev.ctrlKey){ ev.preventDefault(); const nx=document.querySelector(`.row[data-n="${n+1}"] textarea`); if(nx){ nx.focus(); nx.scrollIntoView({block:'center'}) } else if(shown<view.length){ more(); } } });
+  ta.addEventListener('focus',()=>r.classList.add('focus')); ta.addEventListener('blur',()=>r.classList.remove('focus'));
+  r.querySelector('.acts').onclick=ev=>{ const a=ev.target.dataset.a; if(!a) return;
+    if(a==='keep'||a==='copy'){ ta.value=D.en[i]; E[jp]=D.en[i] } if(a==='clear'){ ta.value=''; delete E[jp] } save(); upd(); if(a==='copy') ta.focus() };
+  upd(); return r;
+}
+function updProg(){
+  let n=0; for(let i=0;i<NJ;i++) if(reviewed(i)) n++;
+  const y=Object.keys(E).length; if(!NJ){ document.getElementById('progtxt').textContent='No story loaded yet'; return }
+  document.getElementById('progtxt').textContent=`${n.toLocaleString()} / ${NJ.toLocaleString()} unique lines reviewed · ${y.toLocaleString()} your edits`;
+  document.querySelector('#bar i').style.width=(n/NJ*100).toFixed(1)+'%';
+}
+function dl(name, obj){ const b=new Blob([JSON.stringify(obj,null,1)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000) }
+function stamp(){ const d=new Date(); return d.toISOString().slice(0,16).replace(/[-:T]/g,'') }
+function exportEdits(){ dl(`brs_edits_${stamp()}.json`, {format:'brs-story-edits', version:1, edits:E, speakers:S}) }
+function importEdits(){ const fi=document.getElementById('fileIn'); fi.value=''; fi.onchange=async()=>{
+  try{ const j=JSON.parse(await fi.files[0].text()); if(j.format!=='brs-story-edits') throw new Error('This is not an edits file from this tool.');
+    let add=0, chg=0; for(const [k,v] of Object.entries(j.edits||{})){ if(E[k]===undefined) add++; else if(E[k]!==v) chg++; }
+    if(!confirm(`${add} new lines and ${chg} lines that differ from yours. Imported lines replace yours. Continue?`)) return;
+    Object.assign(E, j.edits||{}); Object.assign(S, j.speakers||{}); localStorage.setItem(LSS, JSON.stringify(S)); save(); drawFiles(); buildView();
+  }catch(e){ alert('Import failed: '+e.message) } }; fi.click() }
+function buildManual(){
+  const out={}; let bad=0;
+  for(let i=0;i<NJ;i++){ const jp=D.jp[i]; if(E[jp]!==undefined){ out[jp]=E[jp]; if(warnings(i).length) bad++ } else if(D.inM[i]==='1') out[jp]=D.en[i] }
+  if(bad && !confirm(`${bad} of your lines have warnings (filter "Lines with warnings" to see them). Build anyway?`)) return;
+  out.__speakers__ = Object.assign({}, S);
+  dl('story_manual.json', out);
+}
+function openDlg(id){ document.getElementById(id).showModal() }
+function openSpeakers(){
+  const t=document.getElementById('spkt'); t.innerHTML='';
+  const keys=[...new Set(Object.keys(D.speakers).map(k=>k.trim()))].sort();
+  keys.forEach(k=>{ const tr=document.createElement('tr'); tr.innerHTML=`<td style="width:40%">${esc(k)}</td><td><input data-k="${esc(k)}"></td>`; tr.querySelector('input').value=S[k]??D.speakers[k]??D.speakers[k+' ']; t.appendChild(tr) });
+  openDlg('spk') }
+function saveSpeakers(){ document.querySelectorAll('#spkt input').forEach(inp=>{ const k=inp.dataset.k, v=inp.value.trim(); const base=D.speakers[k]??D.speakers[k+' '];
+  if(v && v!==base){ S[k]=v; if(D.speakers[k+' ']!==undefined) S[k+' ']=v } }); localStorage.setItem(LSS, JSON.stringify(S)); document.getElementById('spk').close(); alert('Speaker names saved. They go into the next Build.') }
+document.getElementById('glbody').innerHTML=GLOSS.map(g=>`<div><b>${esc(g[0])}</b> — ${esc(g[1])}</div>`).join('');
+document.getElementById('q').addEventListener('keydown',e=>{ if(e.key==='Enter') buildView() });
+document.getElementById('flt').onchange=buildView; grpSel.onchange=drawFiles;
+function start(data){ D=data; NJ=D.jp.length; applyAccepted().then(()=>{ drawFiles(); buildView(); updProg() }); FL=D.files.map(fileLabel); curFile=0; document.getElementById('load').hidden=true; updProg(); drawFiles(); buildView() }
+const note=t=>document.getElementById('loadmsg').textContent=t;
+async function pick(inp){ try{ const d=await extract(inp.files,note); try{ await db('readwrite',d) }catch(e){} note(''); start(d) }catch(e){ note(e.message) } inp.value='' }
+let fs=+(localStorage.getItem('brs_share_size')||14);
+function size(step){ fs=Math.min(24,Math.max(12,fs+step)); document.body.style.fontSize=fs+'px'; localStorage.setItem('brs_share_size',fs) }
+size(0); updProg(); db('readonly').then(d=>{ if(d) start(d) }).catch(()=>{});
+</script>
+<dialog id="box" aria-label="Message"><p id="boxmsg" style="white-space:pre-wrap"></p><textarea id="boxtext" aria-label="Edits text" style="min-height:200px"></textarea><p><label id="boxfilel">Choose an edits file <input type="file" id="boxfile" accept=".json,.txt"></label></p><p><button id="boxcopy">Copy</button> <button id="boxok" class="primary">OK</button> <button id="boxno">Cancel</button></p></dialog>
+<script>
+const $=id=>document.getElementById(id);
+function box(msg,o={}){ return new Promise(done=>{ const d=$('box'), t=$('boxtext'), f=$('boxfile'); if(d.open) d.close();
+  $('boxmsg').textContent=msg; t.hidden=o.text===undefined; t.value=o.text||''; $('boxfilel').hidden=!o.file; f.value=''; $('boxcopy').hidden=!o.copy; $('boxno').hidden=!o.cancel;
+  f.onchange=async()=>{ if(f.files[0]) t.value=await f.files[0].text() };
+  $('boxcopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(t.value) }catch(e){ t.select(); document.execCommand('copy') } $('boxcopy').textContent='Copied' }; $('boxcopy').textContent='Copy';
+  const end=v=>{ d.close(); done(v) }; $('boxok').onclick=()=>end(o.text===undefined?true:t.value); $('boxno').onclick=()=>end(null); d.oncancel=()=>done(null); d.showModal() }) }
+window.alert=m=>{ box(m) };
+const REPO='protos813-spec/afterglow-translator';
+async function key(t){ const h=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(t)); return [...new Uint8Array(h)].slice(0,8).map(b=>b.toString(16).padStart(2,'0')).join('') }
+async function applyAccepted(){ let a={}; try{ a=await (await fetch('story_en.json',{cache:'no-store'})).json() }catch(e){ return }
+  for(let i=0;i<NJ;i++){ const v=(a.lines||{})[await key(D.jp[i])]; if(typeof v==='string'){ D.en[i]=v; D.st[i]='h' } } }
+async function pack(){ const out={format:'afterglow-edits',version:1,lines:{},speakers:{}};
+  for(const [k,v] of Object.entries(E)) if(v.trim()) out.lines[await key(k)]=v;
+  for(const [k,v] of Object.entries(S)) out.speakers[await key(k)]=v;
+  return JSON.stringify(out,null,1) }
+const fileName=()=>`edits-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,6)}.json`;
+async function exportEdits(){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([await pack()],{type:'application/json'})); a.download=fileName(); a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000) }
+async function sendGitHub(){ if(!Object.keys(E).length){ alert('Nothing to send yet. Type some English first.'); return }
+  const text=await pack(); let url=`https://github.com/${REPO}/new/main/contributions?filename=${fileName()}`;
+  const q=encodeURIComponent(text); if(q.length<6000) url+='&value='+q;
+  if(!await box('Press Copy, then OK. GitHub opens in a new tab: paste into the big box if it is empty, then commit or propose the change.',{text,copy:true,cancel:true})) return;
+  window.open(url,'_blank','noopener') }
+async function importEdits(){ const v=await box("Choose someone's edits file, or paste its text below.",{text:'',file:true,cancel:true}); if(!v) return;
+  try{ const j=JSON.parse(v); let lines={}, names={};
+    if(j.format==='brs-story-edits'){ lines=j.edits||{}; names=j.speakers||{} }
+    else if(j.format==='afterglow-edits'){ if(!NJ) throw new Error('Load the story first.');
+      for(const jp of D.jp){ const x=(j.lines||{})[await key(jp)]; if(x!==undefined) lines[jp]=x }
+      for(const n of Object.keys(D.speakers)){ const x=(j.speakers||{})[await key(n)]; if(x!==undefined) names[n]=x } }
+    else throw new Error('This is not an edits file from this tool.');
+    let add=0, chg=0; for(const [k,x] of Object.entries(lines)){ if(E[k]===undefined) add++; else if(E[k]!==x) chg++ }
+    if(!await box(`${add} new lines and ${chg} lines that differ from yours. Imported lines replace yours. Continue?`,{cancel:true})) return;
+    Object.assign(E,lines); Object.assign(S,names); try{ localStorage.setItem(LSS,JSON.stringify(S)) }catch(e){} save(); if(NJ){ drawFiles(); buildView() }
+  }catch(e){ alert('Import failed: '+e.message) } }
+</script>
+</body>
+</html>

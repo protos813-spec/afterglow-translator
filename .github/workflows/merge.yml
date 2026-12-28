@@ -1,0 +1,21 @@
+name: Merge edits
+on:
+  push:
+    branches: [main]
+    paths: ['contributions/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: merge
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - run: python3 -I merge.py
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A story_en.json contributions
+          git diff --cached --quiet || (git commit -m "Add accepted translations" && git push)
