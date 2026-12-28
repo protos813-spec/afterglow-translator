@@ -65,9 +65,9 @@ dialog input{width:100%;font:inherit;color:var(--ink);background:#0f1a31;border:
   <button class="primary" onclick="sendGitHub()">Send to GitHub</button>
 </header>
 <div id="load" role="region" aria-label="Load story">
-<p><b>Start here.</b> This page contains no game text. Pick the <code>eventmacro</code> folder from your own copy of the game (the files named <code>scenario….bundle</code>). Nothing is uploaded; it stays in your browser.</p>
-<label>Choose folder <input type="file" webkitdirectory onchange="pick(this)"></label>
-<label>or choose the files <input type="file" multiple onchange="pick(this)"></label>
+<p><b>Start here.</b> This page contains no game text. Give it your own copy of the game files and it finds the story itself. Any folder that holds them works, however deep, or a <code>.zip</code> of them. <b>Drag it onto this box</b>, or use a button. Nothing is uploaded, even if your browser words it that way.</p>
+<label>Choose a folder <input type="file" webkitdirectory onchange="pick(this)"></label>
+<label>or a zip / files <input type="file" multiple accept=".zip,.bundle" onchange="pick(this)"></label>
 <p id="loadmsg" role="status"></p></div>
 <main>
 <aside>
@@ -87,7 +87,7 @@ dialog input{width:100%;font:inherit;color:var(--ink);background:#0f1a31;border:
 </main>
 
 <dialog id="help"><h2>How to use</h2>
-<ul><li>Load your own story files once. They are remembered in this browser.</li>
+<ul><li>Load your own game folder or zip once. They are remembered in this browser.</li>
 <li>Type your English beside each Japanese line. <b>Ctrl+Enter</b> jumps to the next one.</li>
 <li>When you are done, press <b>Send to GitHub</b> (free account needed). Your edits are copied; on the GitHub page paste them into the box if it is empty, then press <b>Commit changes</b> or <b>Propose changes</b>, and <b>Create pull request</b>.</li>
 <li>Only your English is sent, filed under ID codes. No Japanese text leaves your computer.</li>
@@ -134,19 +134,44 @@ function talk(line){
   const s=a[sp?2:3]; if(typeof s!=='string'||!JPRE.test(s.split('$主人公$').join(''))) return null;
   let who=''; if(c[1]==='TALK'){ const d=/"disp_name": "((?:[^"\\]|\\.)*)"/.exec(line)||/"cmd": "TALK","name": "((?:[^"\\]|\\.)*)"/.exec(line); if(d) who=d[1] }
   return [who,s] }
+const STORY=/^scenario[^\/]*\.bundle$/i;
+/* Lists the story files inside a .zip without unpacking the rest of it. */
+async function fromZip(file){
+  const read=async(at,len)=>new DataView(await file.slice(at,at+len).arrayBuffer());
+  const big=(v,o)=>Number(v.getBigUint64(o,true));
+  const tailAt=Math.max(0,file.size-65557), t=await read(tailAt,file.size-tailAt);
+  let e=t.byteLength-22; while(e>=0 && t.getUint32(e,true)!==0x06054b50) e--;
+  if(e<0) throw new Error(file.name+' is not a zip file.');
+  let size=t.getUint32(e+12,true), at=t.getUint32(e+16,true);
+  if(at===0xffffffff||size===0xffffffff||t.getUint16(e+10,true)===0xffff){ const loc=await read(tailAt+e-20,20), z=await read(big(loc,8),56); size=big(z,40); at=big(z,48) }
+  const cd=await read(at,size), out=[];
+  for(let p=0;p+46<=cd.byteLength && cd.getUint32(p,true)===0x02014b50;){
+    const method=cd.getUint16(p+10,true), n=cd.getUint16(p+28,true), x=cd.getUint16(p+30,true), c=cd.getUint16(p+32,true);
+    let csize=cd.getUint32(p+20,true), usize=cd.getUint32(p+24,true), head=cd.getUint32(p+42,true);
+    const name=new TextDecoder().decode(new Uint8Array(cd.buffer,p+46,n)).split('/').pop();
+    for(let q=p+46+n;q+4<=p+46+n+x;q+=4+cd.getUint16(q+2,true)){ if(cd.getUint16(q,true)!==1) continue; let r=q+4;
+      if(usize===0xffffffff){ usize=big(cd,r); r+=8 } if(csize===0xffffffff){ csize=big(cd,r); r+=8 } if(head===0xffffffff) head=big(cd,r) }
+    if(STORY.test(name)) out.push({name, async arrayBuffer(){ const h=await read(head,30), start=head+30+h.getUint16(26,true)+h.getUint16(28,true), part=file.slice(start,start+csize);
+      if(method===0) return part.arrayBuffer();
+      if(method!==8) throw new Error('unsupported zip');
+      return new Response(part.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer() }});
+    p+=46+n+x+c }
+  return out }
 async function extract(fileList, note){
-  const fs=[...fileList].filter(f=>/^scenario.*\.bundle$/i.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name));
-  if(!fs.length) throw new Error('No scenario….bundle files in that folder. Look for the folder called eventmacro.');
-  const D={files:[],lines:[],jp:[],en:[],st:[],cnt:[],inM:'',speakers:{}}, at=new Map(), seen=new Set(); let bad=0;
-  for(let n=0;n<fs.length;n++){
-    const name=fs[n].name.split('.')[0]; if(seen.has(name)) continue;
-    let text; try{ text=unpack(new Uint8Array(await fs[n].arrayBuffer())) }catch(e){ bad++; continue }
+  let found=[]; for(const f of fileList){ if(STORY.test(f.name)) found.push(f); else if(/\.zip$/i.test(f.name)){ note('Looking inside '+f.name+'…'); found=found.concat(await fromZip(f)) } }
+  if(!found.length) throw new Error('No scenario….bundle files found there. Pick the folder or zip that holds your game files.');
+  const groups=new Map(); for(const f of found){ const k=f.name.split('.')[0]; if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(f) }
+  const names=[...groups.keys()].sort();
+  const D={files:[],lines:[],jp:[],en:[],st:[],cnt:[],inM:'',speakers:{}}, at=new Map(); let bad=0;
+  for(let n=0;n<names.length;n++){
+    let best=[];   // the same file can turn up twice (original and translated): keep the one with most Japanese
+    for(const f of groups.get(names[n])){ try{ const r=unpack(new Uint8Array(await f.arrayBuffer())).split('\n').map(talk).filter(Boolean); if(r.length>best.length) best=r }catch(e){ bad++ } }
     const start=D.lines.length;
-    for(const line of text.split('\n')){ const r=talk(line); if(!r) continue; const [who,s]=r;
+    for(const [who,s] of best){
       let i=at.get(s); if(i===undefined){ i=D.jp.length; at.set(s,i); D.jp.push(s); D.en.push(''); D.st.push('n'); D.cnt.push(0) }
       D.cnt[i]++; if(who) D.speakers[who]=who; D.lines.push([D.files.length,who,i]) }
-    if(D.lines.length>start){ seen.add(name); D.files.push([name,'',start,D.lines.length]) }
-    if(n%25===0){ note(`Reading ${n+1} of ${fs.length} files…`); await new Promise(r=>setTimeout(r)) }
+    if(D.lines.length>start) D.files.push([names[n],'',start,D.lines.length]);
+    if(n%25===0){ note(`Reading ${n+1} of ${names.length} files…`); await new Promise(r=>setTimeout(r)) }
   }
   if(!D.lines.length) throw new Error('No Japanese lines found. Use original game files, not ones already translated.');
   D.inM='0'.repeat(D.jp.length); return D }
@@ -279,7 +304,14 @@ document.getElementById('q').addEventListener('keydown',e=>{ if(e.key==='Enter')
 document.getElementById('flt').onchange=buildView; grpSel.onchange=drawFiles;
 function start(data){ D=data; NJ=D.jp.length; applyAccepted().then(()=>{ drawFiles(); buildView(); updProg() }); FL=D.files.map(fileLabel); curFile=0; document.getElementById('load').hidden=true; updProg(); drawFiles(); buildView() }
 const note=t=>document.getElementById('loadmsg').textContent=t;
-async function pick(inp){ try{ const d=await extract(inp.files,note); try{ await db('readwrite',d) }catch(e){} note(''); start(d) }catch(e){ note(e.message) } inp.value='' }
+async function load(files){ try{ const d=await extract(files,note); try{ await db('readwrite',d) }catch(e){} note(''); start(d) }catch(e){ note(e.message) } }
+async function pick(inp){ await load([...inp.files]); inp.value='' }
+async function walk(entry,out){ if(entry.isFile){ if(STORY.test(entry.name)||/\.zip$/i.test(entry.name)) out.push(await new Promise((ok,no)=>entry.file(ok,no))); return }
+  const r=entry.createReader(); for(;;){ const some=await new Promise((ok,no)=>r.readEntries(ok,no)); if(!some.length) break; for(const e of some) await walk(e,out) } }
+const zone=document.getElementById('load');
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',async e=>{ e.preventDefault(); const tops=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
+  zone.hidden=false; note('Searching…'); const out=[]; for(const t of tops) await walk(t,out); await load(out) });
 let fs=+(localStorage.getItem('brs_share_size')||14);
 function size(step){ fs=Math.min(24,Math.max(12,fs+step)); document.body.style.fontSize=fs+'px'; localStorage.setItem('brs_share_size',fs) }
 size(0); updProg(); db('readonly').then(d=>{ if(d) start(d) }).catch(()=>{});
