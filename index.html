@@ -76,6 +76,9 @@ dialog input{width:100%;font:inherit;color:var(--ink);background:#0f1a31;border:
     <select id="flt">
       <option value="all">All lines</option>
       <option value="todo">Not reviewed yet</option>
+      <option value="m">Machine translation (raw)</option>
+      <option value="c">Machine translation (cleaned)</option>
+      <option value="h">Hand translated</option>
       <option value="y">My edits</option>
       <option value="w">Lines with warnings</option>
     </select>
@@ -90,7 +93,7 @@ dialog input{width:100%;font:inherit;color:var(--ink);background:#0f1a31;border:
 <ul><li>Load your own game folder or zip once. They are remembered in this browser.</li>
 <li>Type your English beside each Japanese line. <b>Ctrl+Enter</b> jumps to the next one.</li>
 <li>When you are done, press <b>Send to GitHub</b> (free account needed). Your edits are copied; on the GitHub page paste them into the box if it is empty, then press <b>Commit changes</b> or <b>Propose changes</b>, and <b>Create pull request</b>.</li>
-<li>Only your English is sent, filed under ID codes. No Japanese text leaves your computer.</li>
+<li>Your English is locked before it is sent, so only people with their own copy of the story can read it. No Japanese is sent.</li>
 <li>Keep <code>$主人公$</code> exactly as it is (the player's name). Aim for under 46 characters a line.</li></ul>
 <button onclick="this.closest('dialog').close()">Close</button></dialog>
 
@@ -185,7 +188,7 @@ const LS = 'afterglow_edits_v1', LSS = 'afterglow_speakers_v1';
 let E = {}; try{ E = JSON.parse(localStorage.getItem(LS)||'{}') }catch(e){ E = {} }
 let S = {}; try{ S = JSON.parse(localStorage.getItem(LSS)||'{}') }catch(e){ S = {} }
 let NJ = 0; const WRAP = 46;
-const ST = {n:['No English yet','b-m'],h:['Accepted','b-h'],c:['Machine, cleaned','b-c'],m:['Machine','b-m'],t:['Menu table','b-t']};
+const ST = {n:['No English yet','b-m'],h:['Hand','b-h'],c:['Machine, cleaned','b-c'],m:['Machine','b-m'],t:['Menu table','b-t']};
 const GLOSS = [["春日詩帆","Shiho Kasuga"],["高岡由紀子","Yukiko Takaoka"],["安住菜々花","Nanaka Azumi"],["瀟美岐","Meiqi Xiao (Mei)"],["森崎・アレシア・優","Yu Alesia Morisaki"],["星谷かんな","Kanna Hoshiya"],["生駒彩未","Ayami Ikoma (Ayamin)"],["久野きらら","Kirara Kuno"],["駒川詩","Uta Komagawa"],["合原舞","Mai Gobaru"],["司城あやか","Ayaka Shijou (Commander)"],["司城由良","Yura Shijou"],["来夢","Lime"],["望月樹里","Juri Mochizuki"],["倉持亜美","Ami Kuramochi"],["白井陽菜子","Hinako Shirai"],["平原陽織","Hiori Hirahara"],["星崎碧","Ao Hoshizaki"],["$主人公$","player name, keep as is"],["異灰","Testa"],["イローデッド","Eroded"],["クイーン","Queen"],["マスタークイーン","Master Queen"],["コモン","the Common"],["コズミックファング","Cosmic Fang"],["カタナ","Katana"],["エーテル","Ether"],["エーテルスワップ","Ether Swap"],["エーテルコンストラクタ","Ether Constructor"],["フラグメント","Fragment"],["リフレクター","Reflector"],["灰病","ash disease"],["灰地域","ash zone"],["雫世界","Droplet World"],["蓬莱館製薬","Houraikan Pharmaceuticals"],["三石日ノ杜学園","Mitsuishi Hinomori Academy"],["伊勢に転校","transferred to Ise (= died in action)"],["バディ","buddy"],["アンフィニ","Infini"],["スウィーテストキャッツ","Sweetest Cats"],["りすのくつやさん","The Squirrel Shoemakers"],["星花旅団","Star Flower Brigade"],["かんな: お兄ちゃん","big brother"],["彩未: お姉さん","big sis"],["きらら","talks about herself as \"Kirara\""],["フリスペ！","FreeSpe! (messaging app)"]];
 
 const lineSt = i => (E[D.jp[i]]!==undefined) ? 'y' : D.st[i];
@@ -257,7 +260,7 @@ function row(k, n){
   const r=document.createElement('div'); r.className='row'+(reviewed(i)?' done':''); r.dataset.n=n;
   const st = mine!==undefined ? ['Your edit','b-y'] : ST[D.st[i]];
   r.innerHTML=`<div class="num">#${k-D.files[fi][2]+1}<br><span style="font-size:11px">${D.files[fi][0].slice(8)}</span>${sp?`<span class="sp">${esc(sp)}</span>`:''}${D.cnt[i]>1?`<span class="badge b-t" title="This exact Japanese line appears ${D.cnt[i]} times; one translation is used for all">×${D.cnt[i]}</span>`:''}</div>
-  <div><div class="jp" lang="ja">${esc(jp)}</div>${D.en[i]?`<div class="cur"><span class="badge b-h">Accepted</span> ${esc(D.en[i])}</div>`:""}</div>
+  <div><div class="jp" lang="ja">${esc(jp)}</div>${D.en[i]?`<div class="cur"><span class="badge ${(ST[D.st[i]]||ST.m)[1]}">${(ST[D.st[i]]||ST.m)[0]}</span> ${esc(D.en[i])}</div>`:""}</div>
     <div><textarea aria-label="Your English for this line" placeholder="Your English">${mine!==undefined?esc(mine):''}</textarea>
   <div class="acts"><button data-a="clear">Clear</button></div><div class="warn"></div></div>`;
   const ta=r.querySelector('textarea'), wv=r.querySelector('.warn');
@@ -327,10 +330,22 @@ function box(msg,o={}){ return new Promise(done=>{ const d=$('box'), t=$('boxtex
 window.alert=m=>{ box(m) };
 const REPO='protos813-spec/afterglow-translator';
 async function key(t){ const h=await crypto.subtle.digest('SHA-1',new TextEncoder().encode(t)); return [...new Uint8Array(h)].slice(0,8).map(b=>b.toString(16).padStart(2,'0')).join('') }
+const U8=t=>new TextEncoder().encode(t);
+const sha=async t=>new Uint8Array(await crypto.subtle.digest('SHA-256',t));
+/* Each shared line is locked with its own Japanese line: only someone who already has the story can read it. */
+const lineKey=async jp=>{ const raw=await sha(U8('afterglow-line:'+jp)); return [raw, await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt'])] };
+async function seal(jp,en){ const [raw,k]=await lineKey(jp), t=U8(en), j=new Uint8Array(raw.length+t.length); j.set(raw); j.set(t,raw.length);
+  const nonce=(await sha(j)).slice(0,12), c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:nonce},k,t)), all=new Uint8Array(12+c.length); all.set(nonce); all.set(c,12);
+  let s=''; for(const x of all) s+=String.fromCharCode(x); return 'h:'+btoa(s) }
+async function unseal(jp,v){ try{ const all=Uint8Array.from(atob(v.slice(2)),c=>c.charCodeAt(0)), [,k]=await lineKey(jp);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:all.subarray(0,12)},k,all.subarray(12))) }catch(e){ return undefined } }
 async function applyAccepted(){ let a={}; try{ a=await (await fetch('story_en.json',{cache:'no-store'})).json() }catch(e){ return }
-  for(let i=0;i<NJ;i++){ const v=(a.lines||{})[await key(D.jp[i])]; if(typeof v==='string'){ D.en[i]=v; D.st[i]='h' } } }
+  const L=a.lines||{}; note('Adding the existing English…');
+  for(let at=0;at<NJ;at+=400){ await Promise.all(D.jp.slice(at,at+400).map(async(jp,n)=>{ const i=at+n, v=L[await key(jp)]; if(!v) return;
+      const en=await unseal(jp,v); if(en!==undefined){ D.en[i]=en; D.st[i]=v[0] } })) }
+  note('') }
 async function pack(){ const out={format:'afterglow-edits',version:1,lines:{},speakers:{}};
-  for(const [k,v] of Object.entries(E)) if(v.trim()) out.lines[await key(k)]=v;
+  for(const [k,v] of Object.entries(E)) if(v.trim()) out.lines[await key(k)]=await seal(k,v);
   for(const [k,v] of Object.entries(S)) out.speakers[await key(k)]=v;
   return JSON.stringify(out,null,1) }
 const fileName=()=>`edits-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,6)}.json`;
@@ -344,7 +359,7 @@ async function importEdits(){ const v=await box("Choose someone's edits file, or
   try{ const j=JSON.parse(v); let lines={}, names={};
     if(j.format==='brs-story-edits'){ lines=j.edits||{}; names=j.speakers||{} }
     else if(j.format==='afterglow-edits'){ if(!NJ) throw new Error('Load the story first.');
-      for(const jp of D.jp){ const x=(j.lines||{})[await key(jp)]; if(x!==undefined) lines[jp]=x }
+      for(const jp of D.jp){ const v=(j.lines||{})[await key(jp)]; if(v){ const x=await unseal(jp,v); if(x!==undefined) lines[jp]=x } }
       for(const n of Object.keys(D.speakers)){ const x=(j.speakers||{})[await key(n)]; if(x!==undefined) names[n]=x } }
     else throw new Error('This is not an edits file from this tool.');
     let add=0, chg=0; for(const [k,x] of Object.entries(lines)){ if(E[k]===undefined) add++; else if(E[k]!==x) chg++ }
